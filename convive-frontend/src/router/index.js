@@ -11,7 +11,8 @@ const rutas = [
     children: [
       { path: '', redirect: '/app/panel' },
       { path: 'panel', component: () => import('../pages/PanelPage.vue') },
-      { path: 'piso', component: () => import('../pages/PisoPage.vue') }
+      { path: 'piso', component: () => import('../pages/PisoPage.vue') },
+      { path: 'gastos', component: () => import('../pages/GastosPage.vue') }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/app' }
