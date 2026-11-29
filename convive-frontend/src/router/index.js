@@ -13,7 +13,8 @@ const rutas = [
       { path: 'panel', component: () => import('../pages/PanelPage.vue') },
       { path: 'piso', component: () => import('../pages/PisoPage.vue') },
       { path: 'gastos', component: () => import('../pages/GastosPage.vue') },
-      { path: 'balances', component: () => import('../pages/BalancesPage.vue') }
+      { path: 'balances', component: () => import('../pages/BalancesPage.vue') },
+      { path: 'perfil', component: () => import('../pages/PerfilPage.vue') }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/app' }

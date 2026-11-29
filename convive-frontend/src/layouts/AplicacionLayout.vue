@@ -11,7 +11,8 @@ const enlaces = [
   { to: '/app/panel', icono: 'bi-grid-1x2-fill', texto: 'Panel' },
   { to: '/app/gastos', icono: 'bi-receipt', texto: 'Gastos' },
   { to: '/app/balances', icono: 'bi-arrow-left-right', texto: 'Balances' },
-  { to: '/app/piso', icono: 'bi-house', texto: 'Mi piso' }
+  { to: '/app/piso', icono: 'bi-house', texto: 'Mi piso' },
+  { to: '/app/perfil', icono: 'bi-person', texto: 'Perfil' }
 ]
 
 function salir() {
