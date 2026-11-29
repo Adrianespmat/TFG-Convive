@@ -8,7 +8,8 @@ const { estado, cerrarSesion } = useAutenticacion()
 const menuAbierto = ref(false)
 
 const enlaces = [
-  { to: '/app/panel', icono: 'bi-grid-1x2-fill', texto: 'Panel' }
+  { to: '/app/panel', icono: 'bi-grid-1x2-fill', texto: 'Panel' },
+  { to: '/app/piso', icono: 'bi-house', texto: 'Mi piso' }
 ]
 
 function salir() {
