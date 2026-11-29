@@ -19,5 +19,7 @@ public interface MembresiaRepository extends JpaRepository<Membresia, Long> {
 
     boolean existsByPisoIdAndUsuarioIdAndFechaBajaIsNull(Long pisoId, Long usuarioId);
 
+    boolean existsByPisoIdAndUsuarioId(Long pisoId, Long usuarioId);
+
     long countByPisoIdAndRolAndFechaBajaIsNull(Long pisoId, Rol rol);
 }
