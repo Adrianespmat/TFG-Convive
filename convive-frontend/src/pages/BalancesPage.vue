@@ -6,6 +6,9 @@ import { useAutenticacion } from '../stores/autenticacion'
 
 const datos = ref(null)
 const liquidacion = ref(null)
+const pagosRegistrados = ref([])
+const registrando = ref(false)
+const mensaje = ref('')
 const cargando = ref(true)
 const error = ref('')
 const pestana = ref('balances')
@@ -41,16 +44,50 @@ async function cargar() {
   cargando.value = true
   try {
     const parametros = parametrosFiltro()
-    const [respuestaBalances, respuestaLiquidacion] = await Promise.all([
+    const [respuestaBalances, respuestaLiquidacion, respuestaPagos] = await Promise.all([
       conviveApi.obtenerBalances(parametros),
-      conviveApi.obtenerLiquidacion(parametros)
+      conviveApi.obtenerLiquidacion(parametros),
+      conviveApi.obtenerPagos()
     ])
     datos.value = respuestaBalances.data
     liquidacion.value = respuestaLiquidacion.data
+    pagosRegistrados.value = respuestaPagos.data
   } catch (e) {
     error.value = mensajeError(e, 'No se han podido calcular los balances.')
   } finally {
     cargando.value = false
+  }
+}
+
+function puedeRegistrar(pago) {
+  const usuarioId = Number(estado.usuario?.id)
+  return Number(pago.deudorUsuarioId) === usuarioId || Number(pago.acreedorUsuarioId) === usuarioId
+}
+
+function fechaHoy() {
+  const hoy = new Date()
+  return new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
+
+async function registrarPago(pago) {
+  const texto = `¿Confirmas que ${pago.deudorNombre} ha pagado ${formatoImporte(pago.importe)} a ${pago.acreedorNombre}?`
+  if (!window.confirm(texto)) return
+  registrando.value = true
+  error.value = ''
+  mensaje.value = ''
+  try {
+    await conviveApi.registrarPago({
+      pagadorUsuarioId: pago.deudorUsuarioId,
+      receptorUsuarioId: pago.acreedorUsuarioId,
+      importe: pago.importe,
+      fecha: fechaHoy()
+    })
+    mensaje.value = 'Pago registrado. Los balances se han actualizado.'
+    await cargar()
+  } catch (e) {
+    error.value = mensajeError(e, 'No se ha podido registrar el pago.')
+  } finally {
+    registrando.value = false
   }
 }
 
@@ -99,6 +136,8 @@ onMounted(cargar)
     <button type="button" class="btn-close" aria-label="Cerrar" @click="error = ''"></button>
   </div>
 
+  <div v-if="mensaje" class="alert alert-success"><i class="bi bi-check-circle me-2"></i>{{ mensaje }}</div>
+
   <section class="card p-3 p-md-4 mb-4">
     <form class="row g-3 align-items-end" @submit.prevent="cargar">
       <div class="col-12 col-sm-5 col-lg-4"><label class="form-label small" for="desde">Desde</label><input id="desde" v-model="filtros.desde" class="form-control" type="date" /></div>
@@ -122,7 +161,7 @@ onMounted(cargar)
     </div>
 
     <section v-if="pestana === 'balances'" class="card p-3 p-md-4">
-      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"><div><h2 class="h5 mb-1">Balance por integrante</h2><p class="small text-secondary mb-0">Balance = importe pagado − importe que corresponde asumir.</p></div><span class="small text-secondary">{{ balancesOrdenados.length }} integrante{{ balancesOrdenados.length === 1 ? '' : 's' }}</span></div>
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"><div><h2 class="h5 mb-1">Balance por integrante</h2><p class="small text-secondary mb-0">Balance = pagado − asumido, ajustado con los pagos registrados entre compañeros.</p></div><span class="small text-secondary">{{ balancesOrdenados.length }} integrante{{ balancesOrdenados.length === 1 ? '' : 's' }}</span></div>
       <div v-if="!balancesOrdenados.length" class="empty-state text-center text-secondary py-5"><i class="bi bi-bar-chart display-6 d-block mb-3"></i>No hay integrantes o gastos en este periodo.</div>
       <div v-else class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Integrante</th><th class="text-end">Ha pagado</th><th class="text-end">Balance</th></tr></thead><tbody><tr v-for="balance in balancesOrdenados" :key="balance.usuarioId"><td><strong>{{ balance.nombre }}</strong><span :class="['d-block small', claseBalance(balance.balance)]">{{ etiquetaBalance(balance.balance) }}</span></td><td class="text-end">{{ formatoImporte(balance.importePagado) }}</td><td :class="['text-end fw-bold fs-6', claseBalance(balance.balance)]">{{ Number(balance.balance) > 0 ? '+' : '' }}{{ formatoImporte(balance.balance) }}</td></tr></tbody></table></div>
       <div class="d-flex flex-wrap gap-3 small text-secondary mt-4"><span><i class="bi bi-circle-fill text-success me-1"></i>A favor: {{ acreedores.length }}</span><span><i class="bi bi-circle-fill text-danger me-1"></i>Pendientes: {{ deudores.length }}</span></div>
@@ -132,8 +171,11 @@ onMounted(cargar)
       <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"><div><h2 class="h5 mb-1">Propuesta de liquidación</h2><p class="small text-secondary mb-0">{{ formatoImporte(totalPendiente) }} distribuidos en {{ liquidacion.pagos.length }} pago{{ liquidacion.pagos.length === 1 ? '' : 's' }}.</p></div><span class="badge text-bg-warning"><i class="bi bi-info-circle me-1"></i>Informativa</span></div>
       <div class="alert alert-info small"><i class="bi bi-shield-check me-2"></i>Esta propuesta solo orienta la compensación entre compañeros. Convive no realiza transferencias bancarias.</div>
       <div v-if="!liquidacion.pagos.length" class="empty-state text-center text-secondary py-5"><i class="bi bi-check2-circle display-6 text-success d-block mb-3"></i>No hay pagos pendientes. El piso está equilibrado en este periodo.</div>
-      <div v-else class="settlement-list"><article v-for="(pago, indice) in liquidacion.pagos" :key="`${pago.deudorUsuarioId}-${pago.acreedorUsuarioId}-${indice}`" class="settlement-item d-flex flex-wrap align-items-center justify-content-between gap-3"><div class="d-flex align-items-center gap-3"><div class="settlement-avatar bg-danger-subtle text-danger"><i class="bi bi-person"></i></div><div><strong>{{ pago.deudorNombre }}</strong><span class="text-secondary mx-2">paga a</span><strong>{{ pago.acreedorNombre }}</strong><div class="small text-secondary">Compensación sugerida</div></div></div><div class="fs-5 fw-bold text-teal">{{ formatoImporte(pago.importe) }}</div></article></div>
+      <div v-else class="settlement-list"><article v-for="(pago, indice) in liquidacion.pagos" :key="`${pago.deudorUsuarioId}-${pago.acreedorUsuarioId}-${indice}`" class="settlement-item d-flex flex-wrap align-items-center justify-content-between gap-3"><div class="d-flex align-items-center gap-3"><div class="settlement-avatar bg-danger-subtle text-danger"><i class="bi bi-person"></i></div><div><strong>{{ pago.deudorNombre }}</strong><span class="text-secondary mx-2">paga a</span><strong>{{ pago.acreedorNombre }}</strong><div class="small text-secondary">Compensación sugerida</div></div></div><div class="d-flex align-items-center gap-3"><div class="fs-5 fw-bold text-teal">{{ formatoImporte(pago.importe) }}</div><button v-if="!datos.desde && !datos.hasta && puedeRegistrar(pago)" class="btn btn-sm btn-outline-primary" type="button" :disabled="registrando" @click="registrarPago(pago)">Registrar pago</button></div></article></div>
       <div v-if="liquidacion.pagos.length" class="small text-secondary mt-4"><i class="bi bi-lightbulb me-1"></i>La propuesta reduce el número de pagos agrupando los saldos positivos y negativos.</div>
+      <h3 class="h6 mt-4 mb-2">Pagos registrados</h3>
+      <p v-if="!pagosRegistrados.length" class="small text-secondary mb-0">Todavía no se ha registrado ningún pago.</p>
+      <ul v-else class="list-group list-group-flush"><li v-for="pago in pagosRegistrados" :key="pago.id" class="list-group-item px-0 d-flex flex-wrap justify-content-between gap-2"><span><strong>{{ pago.pagadorNombre }}</strong> pagó a <strong>{{ pago.receptorNombre }}</strong><span class="small text-secondary ms-2">{{ formatoFecha(pago.fecha) }}</span></span><span class="fw-semibold">{{ formatoImporte(pago.importe) }}</span></li></ul>
     </section>
   </template>
 </template>

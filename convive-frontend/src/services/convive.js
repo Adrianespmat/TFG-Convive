@@ -14,6 +14,8 @@ export const conviveApi = {
   eliminarGasto(id) { return api.delete(`/gastos/${id}`) },
   obtenerBalances(params = {}) { return api.get('/balances', { params }) },
   obtenerLiquidacion(params = {}) { return api.get('/balances/liquidacion', { params }) },
+  obtenerPagos() { return api.get('/liquidaciones') },
+  registrarPago(datos) { return api.post('/liquidaciones', datos) },
   obtenerPerfil() { return api.get('/users/me') },
   actualizarPerfil(datos) { return api.patch('/users/me', datos) }
 }
