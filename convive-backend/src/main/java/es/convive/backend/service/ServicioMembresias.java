@@ -38,7 +38,7 @@ public class ServicioMembresias {
             throw new ConflictoException("El usuario ya pertenece a un piso activo");
         }
         String codigo = solicitud.codigoInvitacion().trim().toUpperCase(Locale.ROOT);
-        Piso piso = pisoRepository.findByCodigoInvitacionAndFechaBajaIsNull(codigo)
+        Piso piso = pisoRepository.findByCodigoInvitacion(codigo)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El código de invitación no es válido"));
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El usuario autenticado no existe"));
